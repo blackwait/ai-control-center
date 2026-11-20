@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 控制台 · 统一管理 Skills / MCP / Agents</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">AI</div>
+      <div class="brand-text">
+        <strong>AI 控制台</strong>
+        <span>一套入口管全部</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="overview">
+        <span class="nav-icon">◈</span><span>总览</span>
+      </button>
+      <button class="nav-item" data-view="skills">
+        <span class="nav-icon">◧</span><span>技能库</span><em id="nav-skill-count">0</em>
+      </button>
+      <button class="nav-item" data-view="mcp">
+        <span class="nav-icon">⌘</span><span>MCP 服务</span><em id="nav-mcp-count">0</em>
+      </button>
+      <button class="nav-item" data-view="agents">
+        <span class="nav-icon">≡</span><span>规则与 Agents</span>
+      </button>
+      <button class="nav-item" data-view="export">
+        <span class="nav-icon">⇩</span><span>打包导出</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="master-path" id="master-path">~/.agents/skills</div>
+      <button class="ghost-btn full" id="btn-refresh">↻ 重新扫描</button>
+      <div class="sync-time" id="sync-time">尚未同步</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">总览</h1>
+        <p id="page-subtitle">本机所有 AI 工具的技能与 MCP 配置</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="search-box" id="global-search-wrap">
+          <span>⌕</span>
+          <input id="global-search" type="search" placeholder="搜索技能名称或说明…">
+        </div>
+        <button class="primary-btn" id="btn-quick-sync">同步到全部工具</button>
+      </div>
+    </header>
+
+    <section class="view active" id="view-overview">
+      <div class="stat-grid" id="stat-grid"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>工具接入情况</h2>
+            <p class="muted">每个 AI 工具当前能看到多少技能，是否有过期副本</p>
+          </div>
+          <div class="legend">
+            <span><i class="dot ok"></i>已同步</span>
+            <span><i class="dot warn"></i>有差异</span>
+            <span><i class="dot bad"></i>异常</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="tool-table">
+            <thead>
+              <tr>
+                <th>工具</th><th>厂商</th><th>技能</th><th>状态</th><th>MCP</th><th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><div><h2>MCP 配置差异</h2><p class="muted">同名服务在不同工具里参数不一致</p></div></div>
+          <div id="mcp-diff-list" class="compact-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>健康检查</h2><p class="muted">需要处理的异常项</p></div></div>
+          <div id="health-list" class="compact-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-skills">
+      <div class="toolbar">
+        <div class="segmented" id="skill-filter">
+          <button class="active" data-filter="all">全部</button>
+          <button data-filter="link">软链</button>
+          <button data-filter="copy">独立目录</button>
+          <button data-filter="external">外部来源</button>
+        </div>
+        <div class="toolbar-right">
+          <label class="check"><input type="checkbox" id="select-all-skills"> 全选</label>
+          <button class="ghost-btn" id="btn-absorb">吸收各工具独有技能</button>
+          <button class="ghost-btn" id="btn-cleanup-orphans">清理孤立技能</button>
+          <button class="primary-btn" id="btn-export-selected">打包选中技能</button>
+        </div>
+      </div>
+      <div class="skill-grid" id="skill-grid"></div>
+      <div class="empty" id="skill-empty" hidden>没有匹配的技能</div>
+    </section>
+
+    <section class="view" id="view-mcp">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>MCP 服务总览</h2><p class="muted">按服务名聚合，点击卡片查看各工具原始配置</p></div>
+          <div class="search-box small"><span>⌕</span><input id="mcp-search" placeholder="搜索 MCP 服务…"></div>
+        </div>
+        <div class="mcp-grid" id="mcp-grid"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-agents">
+      <div class="two-col wide-left">
+        <div class="panel">
+          <div class="panel-head"><div><h2>规则文件</h2><p class="muted">AGENTS.md / CLAUDE.md / 共享 rules</p></div></div>
+          <div class="agent-list" id="agent-list"></div>
+        </div>
+        <div class="panel editor-panel">
+          <div class="panel-head">
+            <div><h2 id="agent-editor-title">选择一个文件</h2><p class="muted" id="agent-editor-path">从左侧列表打开</p></div>
+            <div class="panel-actions">
+              <button class="ghost-btn" id="btn-agent-reload" disabled>还原</button>
+              <button class="primary-btn" id="btn-agent-save" disabled>保存</button>
+            </div>
+          </div>
+          <textarea class="code-editor" id="agent-editor" spellcheck="false" placeholder="选择左侧规则文件后在此查看与编辑…"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-export">
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-head"><div><h2>生成技能包</h2><p class="muted">打包为 zip，任何 AI 工具都能安装</p></div></div>
+          <div class="export-form">
+            <label class="radio-card">
+              <input type="radio" name="export-scope" value="all" checked>
+              <div><strong>全部技能</strong><span id="export-all-hint">包含主库全部技能</span></div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="export-scope" value="selected">
+              <div><strong>仅选中的技能</strong><span id="export-selected-hint">先在技能库勾选</span></div>
+            </label>
+            <label class="check block"><input type="checkbox" id="export-meta" checked> 附带 manifest.json 与安装说明</label>
+            <button class="primary-btn big" id="btn-export">生成并下载 zip</button>
+            <p class="muted small">压缩包结构：<code>skills/&lt;技能名&gt;/…</code>，可直接解压到 <code>~/.agents/skills</code></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>导出记录</h2><p class="muted">保存在 ~/.ai-control-center/exports</p></div></div>
+          <div class="compact-list" id="export-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer-mask" id="drawer-mask" hidden></div>
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawer-title">技能详情</h2>
+      <p class="muted" id="drawer-subtitle"></p>
+    </div>
+    <button class="icon-btn" id="drawer-close">✕</button>
+  </div>
+  <div class="drawer-tabs">
+    <button class="active" data-drawer-tab="content">SKILL.md</button>
+    <button data-drawer-tab="files">文件</button>
+    <button data-drawer-tab="distribute">分发</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-pane active" id="pane-content">
+      <div class="pane-actions">
+        <span class="muted small" id="skill-file-state">只读预览</span>
+        <button class="primary-btn small" id="btn-skill-save" disabled>保存修改</button>
+      </div>
+      <textarea class="code-editor tall" id="skill-content" spellcheck="false"></textarea>
+    </div>
+    <div class="drawer-pane" id="pane-files">
+      <div id="skill-tree" class="file-tree"></div>
+    </div>
+    <div class="drawer-pane" id="pane-distribute">
+      <p class="muted small">开关控制该技能是否出现在对应 AI 工具的技能目录中。</p>
+      <div id="tool-switches" class="switch-list"></div>
+    </div>
+  </div>
+</aside>
+
+<div class="mcp-drawer-mask" id="mcp-drawer-mask" hidden></div>
+<aside class="mcp-drawer" id="mcp-drawer" hidden>
+  <div class="drawer-head">
+    <div><h2 id="mcp-drawer-title">MCP 配置</h2><p class="muted" id="mcp-drawer-subtitle"></p></div>
+    <button class="icon-btn" id="mcp-drawer-close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="mcp-file-bar">
+      <select id="mcp-file-select" class="file-select" hidden></select>
+      <span class="muted small" id="mcp-file-hint"></span>
+    </div>
+    <div class="pane-actions">
+      <span class="muted small">保存前自动备份，并校验 JSON / TOML 语法</span>
+      <div class="panel-actions">
+        <button class="ghost-btn small" id="btn-mcp-sync">同步到其他工具</button>
+        <button class="primary-btn small" id="btn-mcp-save">保存配置</button>
+      </div>
+    </div>
+    <textarea class="code-editor taller" id="mcp-content" spellcheck="false"></textarea>
+  </div>
+</aside>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+<div class="loading-mask" id="loading-mask" hidden><div class="spinner"></div></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
